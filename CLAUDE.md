@@ -2,7 +2,6 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
----
 ## Commands
 
 Build, run, and test the project using Maven:
@@ -37,55 +36,29 @@ curl -X POST http://localhost:8080/assist/ask \
   -H "Content-Type: application/json" \
   -d '{"question": "your question"}'
 ```
-```
 
-## Code Architecture
+## Architecture
 
-This is a **Spring Boot + LangChain4J CDI** application providing an AI-powered assistance endpoint. The codebase implements Microprofile Fault Tolerance and Telemetry for resilient AI services.
-
-### Core Components
-
-| Component | Purpose |
-|---|---|
-| `LangChain4JCdiDemoApplication` | Main Spring Boot application class |
-| `Assistant` | CDI-registered AI service interface (`@RegisterAIService`) with `answerClear(String question)` method. Uses Azure OpenAI chat model, chat memory, and doc RAG retriever. Fault tolerance annotations: `@Timeout`, `@Retry`, `@Fallback`. |
-| `AssistantResource` | JAX-RS REST endpoint (`POST /assist/ask`) that accepts `QuestionDto` and returns `AnswerDto` via the `Assistant` service. |
-| `QuestionDto` | DTO with a `question` field (JSON serialization via JSON-B). |
-| `AnswerDto` | DTO with an `answer` field (JSON serialization via JSON-B). |
-| `DocRagIngestor` | CDI bean producing an embedding model (`AllMiniLmL6V2`) and `InMemoryEmbeddingStore` for RAG support. |
-| `application.properties` | Configuration for LangChain4J CDI plugins (assistant, chat model, chat memory, doc RAG retriever). |
-| `DTO/QuestionDto.java` and `DTO/AnswerDto.java` | Data transfer objects with getters/setters (Lombok-free, explicit serialization). |
-| `AssistantImpl.java` (if needed) | Concrete implementation of the `Assistant` CDI interface. |
+This is a **Spring Boot + LangChain4J CDI** application providing an AI-powered assistance endpoint. It implements Microprofile Fault Tolerance and Telemetry for resilient AI services.
 
 ### Request Flow
 
 1. Client sends `POST /assist/ask` with JSON body `{"question": "..."}`
 2. `AssistantResource.ask()` delegates to `assistant.answerClear(question)`
-3. The `Assistant` CDI service calls the Azure OpenAI chat model with:
-   - System prompt: "You are a concise enterprise assistant."
-   - User prompt: "Answer clearly: {{question}}"
-   - RAG retrieval via `docRagRetriever` (top 3 results, min score 0.6)
-   - **Fault Tolerance**: `@Timeout(5 min)`, `@Retry(maxRetries=2)`, `@Fallback` with `chatFallback()`
+3. The `Assistant` CDI service calls the Azure OpenAI chat model with a system prompt, user prompt, RAG retrieval (top 3 results, min score 0.6), and fault tolerance: `@Timeout(5 min)`, `@Retry(maxRetries=2)`, `@Fallback` with `chatFallback()`
 4. Response returned as JSON `{"answer": "..."}`
 
 ### Microprofile Features
 
-- **Fault Tolerance** (`langchain4j-cdi-fault-tolerance`):
-  - `@Timeout` - enforces 5-minute operation timeout
-  - `@Retry` - retries failed operations (max 2 retries, aborts on Exception)
-  - `@Fallback` - provides default response via `chatFallback()` method when service unavailable
-
-- **Telemetry** (`langchain4j-cdi-telemetry`):
-  - `SpanChatModelListener` - represents a span for every ChatModelRequest/Response
-  - `MetricsChatModelListener` - represents generative AI metrics for every ChatModelRequest
+- **Fault Tolerance**: `@Timeout` enforces 5-minute operation timeout; `@Retry` retries failed operations (max 2 retries, aborts on Exception); `@Fallback` provides default response when service unavailable
+- **Telemetry**: `SpanChatModelListener` represents a span for every ChatModelRequest/Response; `MetricsChatModelListener` represents generative AI metrics for every ChatModelRequest
 
 ### Configuration
 
 Key settings in `src/main/resources/application.properties`:
 
-- `dev.langchain4j.plugin.assistant.class` — Fully qualified AI service interface class
-- `dev.langchain4j.plugin.assistant.scope` — CDI scope (ApplicationScoped)
-- Chat model: Azure OpenAI endpoint, deployment, API key, temperature, etc.
+- Assistant CDI plugin class and scope
+- Azure OpenAI chat model endpoint, deployment, API key, temperature
 - Chat memory: Window memory with max 10 messages, ApplicationScoped
 - Doc RAG retriever: EmbeddingStoreContentRetriever with 3 max results, min score 0.6
 

@@ -6,8 +6,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 public class LangChain4JCdiDemoApplication {
 
-	public static void main(String[] args) {
-		SpringApplication.run(LangChain4JCdiDemoApplication.class, args);
-	}
+    public static void main(String[] args) {
+        SpringApplication.run(LangChain4JCdiDemoApplication.class, args);
+    }
 
 }
